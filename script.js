@@ -1,0 +1,19 @@
+const c=document.querySelector("#game"),g=c.getContext("2d"),keys={},N=600,track=[];
+for(let i=0;i<N;i++){let a=i/N*Math.PI*2;track.push([450+310*Math.cos(a)+30*Math.cos(2*a),280+175*Math.sin(a)]);}
+function point(s,lane=0){let i=((Math.floor(s)%N)+N)%N,a=track[i],b=track[(i+1)%N],dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy);return [a[0]-dy/d*lane,a[1]+dx/d*lane,Math.atan2(dy,dx)];}
+let cars=[],running=false,elapsed=0,last=0,count=0,done=false;
+const colors=["#ff334f","#38aaff","#ffd33d","#38df83","#bb70ff","#f3f3f3"];
+function reset(){cars=colors.map((color,i)=>({color,s:-i*7,lane:(i%2?22:-22),v:0,name:i?"AI "+i:"KAMU"}));elapsed=0;count=3;done=false;running=true;document.querySelector("#overlay").hidden=true;}
+document.querySelector("#start").onclick=reset;
+function key(e,on){keys[e.key.toLowerCase()]=on;if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(e.key.toLowerCase()))e.preventDefault();if(on&&e.key.toLowerCase()==="r")reset();}
+onkeydown=e=>key(e,true);onkeyup=e=>key(e,false);onblur=()=>Object.keys(keys).forEach(k=>keys[k]=false);
+document.querySelectorAll("[data-key]").forEach(b=>{let k=b.dataset.key.toLowerCase();b.onpointerdown=e=>{e.preventDefault();keys[k]=true;b.setPointerCapture(e.pointerId)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[k]=false;});
+function update(dt){if(!running)return;elapsed+=dt;if(elapsed<3){count=Math.ceil(3-elapsed);return;}count=0;let p=cars[0],up=keys.arrowup||keys.w,down=keys.arrowdown||keys.s,left=keys.arrowleft||keys.a,right=keys.arrowright||keys.d;
+p.v+=((up?120:0)-(down?150:0)-p.v*.75)*dt;p.v=Math.max(0,Math.min(145,p.v));p.lane+=((right?1:0)-(left?1:0))*85*dt;p.lane=Math.max(-53,Math.min(53,p.lane));p.s+=p.v*dt;
+cars.slice(1).forEach((a,i)=>{a.v=90+i*2+8*Math.sin(elapsed*.8+i);a.s+=a.v*dt;a.lane=(i%2?1:-1)*(20+10*Math.sin(elapsed+i));});
+if(p.s>=N*3){p.s=N*3;running=false;done=true;let rank=[...cars].sort((a,b)=>b.s-a.s).indexOf(p)+1;document.querySelector("#title").textContent="FINISH!";document.querySelector("#info").textContent="Posisi kamu: "+rank+"/6 • Waktu: "+(elapsed-3).toFixed(1)+" detik";document.querySelector("#start").textContent="MAIN LAGI";document.querySelector("#overlay").hidden=false;}}
+function draw(){g.fillStyle="#203c30";g.fillRect(0,0,900,560);g.lineJoin="round";g.lineCap="round";function line(w,color){g.beginPath();track.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.lineWidth=w;g.strokeStyle=color;g.stroke();}
+line(142,"#d6dbe2");line(134,"#bd3545");line(126,"#343a45");line(2,"#aab1bb");let start=point(0);g.save();g.translate(start[0],start[1]);for(let y=-62;y<62;y+=12)for(let x=-6;x<6;x+=6){g.fillStyle=((y/12+x/6)%2)?"white":"#151515";g.fillRect(x,y,6,12);}g.restore();
+cars.forEach(a=>{let [x,y,angle]=point(a.s,a.lane);g.save();g.translate(x,y);g.rotate(angle);g.fillStyle="#111";g.fillRect(-10,-11,20,22);g.fillStyle=a.color;g.fillRect(-11,-8,22,16);g.fillStyle="#243344";g.fillRect(-3,-6,8,12);g.fillStyle="#fff";g.fillRect(8,-5,2,3);g.fillRect(8,2,2,3);g.restore();});
+if(count&&running){g.fillStyle="#fff";g.font="bold 70px Arial";g.textAlign="center";g.fillText(count,450,290);}let p=cars[0];if(p){let rank=[...cars].sort((a,b)=>b.s-a.s).indexOf(p)+1;document.querySelector("#lap").textContent="LAP "+Math.min(3,Math.floor(Math.max(0,p.s)/N)+1)+"/3";document.querySelector("#rank").textContent="POS "+rank+"/6";document.querySelector("#speed").textContent=Math.round(p.v)+" KM/H";document.querySelector("#time").textContent=Math.max(0,elapsed-3).toFixed(1)+" s";}}
+function loop(t){let dt=last?Math.min(.04,(t-last)/1000):0;last=t;update(dt);draw();requestAnimationFrame(loop);}requestAnimationFrame(loop);
